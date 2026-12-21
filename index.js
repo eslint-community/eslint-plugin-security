@@ -70,6 +70,12 @@ const recommended = {
   },
 };
 
+const recommendedError = {
+  name: 'security/recommended-error',
+  plugins: { security: plugin },
+  rules: Object.fromEntries(Object.keys(recommended.rules).map((rule) => [rule, 'error'])),
+};
+
 const recommendedLegacy = {
   plugins: ['security'],
   rules: recommended.rules,
@@ -77,6 +83,7 @@ const recommendedLegacy = {
 
 Object.assign(plugin.configs, {
   recommended,
+  'recommended-error': recommendedError,
   'recommended-legacy': recommendedLegacy,
 });
 

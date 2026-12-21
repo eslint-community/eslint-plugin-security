@@ -61,6 +61,13 @@ declare const plugin: Required<Pick<ESLint.Plugin, 'meta'>> & {
     readonly recommended: Pick<Linter.Config, 'name' | 'plugins' | 'rules'>;
 
     /**
+     * Flat config, for `eslint.config.js`.
+     * It enables the same rules as
+     * {@linkcode plugin.configs.recommended | recommended}, all as errors.
+     */
+    readonly 'recommended-error': Pick<Linter.Config, 'name' | 'plugins' | 'rules'>;
+
+    /**
      * Legacy (eslintrc) config, for `.eslintrc.*` files.
      * It enables the same rules as
      * {@linkcode plugin.configs.recommended | recommended}.
