@@ -12,5 +12,16 @@ describe('export plugin object', () => {
     assert(plugin.configs);
     assert(plugin.configs['recommended']);
     assert(plugin.configs['recommended-legacy']);
+    assert(plugin.configs['recommended-error']);
+  });
+
+  it('should set every recommended rule to error in recommended-error', () => {
+    const recommended = plugin.configs['recommended'].rules;
+    const strict = plugin.configs['recommended-error'].rules;
+    assert.deepEqual(Object.keys(strict), Object.keys(recommended));
+    for (const level of Object.values(strict)) {
+      assert.equal(level, 'error');
+    }
+    assert.equal(plugin.configs['recommended-error'].plugins.security, plugin);
   });
 });

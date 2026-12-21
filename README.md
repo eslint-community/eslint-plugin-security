@@ -30,6 +30,12 @@ const pluginSecurity = require('eslint-plugin-security');
 module.exports = [pluginSecurity.configs.recommended];
 ```
 
+To report every rule as an error instead of a warning, use `recommended-error`:
+
+```js
+module.exports = [pluginSecurity.configs['recommended-error']];
+```
+
 ### eslintrc config (deprecated)
 
 Add the following to your `.eslintrc` file:
