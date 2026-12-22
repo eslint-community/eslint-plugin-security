@@ -77,8 +77,14 @@ module.exports = {
     },
   },
   create(context) {
+    const sourceCode = context.sourceCode || context.getSourceCode();
     return {
       Program: function (node) {
+        // Most files have none of these characters: skip the check of each token and comment.
+        // `search()` and not `test()`: with the `g` flag, `test()` starts at the `lastIndex` left by a previous match
+        if (sourceCode.text.search(invisibleCharsRegexp) === -1) {
+          return;
+        }
         report({
           context,
           node,
