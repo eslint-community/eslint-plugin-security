@@ -33,12 +33,15 @@ function detectInvisibleCharacters({ sourceText, firstLineOffset }) {
   }, []);
 }
 
-function report({ context, node, tokens, message, firstLineOffset }) {
+function report({ context, node, tokens, message }) {
   if (!tokens || !Array.isArray(tokens)) {
     return;
   }
+  const sourceCode = context.sourceCode || context.getSourceCode();
   tokens.forEach((token) => {
-    const reports = detectInvisibleCharacters({ sourceText: token.value, firstLineOffset: token.loc.start.column + firstLineOffset });
+    // The source text and not the value: the value of an identifier is decoded (an escaped `\u3164` is not invisible in the source),
+    // the one of a private identifier has no `#`, and the one of a comment has no delimiters
+    const reports = detectInvisibleCharacters({ sourceText: sourceCode.getText(token), firstLineOffset: token.loc.start.column });
 
     reports.forEach((report) => {
       context.report({
@@ -77,20 +80,24 @@ module.exports = {
     },
   },
   create(context) {
+    const sourceCode = context.sourceCode || context.getSourceCode();
     return {
       Program: function (node) {
+        // Most files have none of these characters: skip the check of each token and comment.
+        // `search()` and not `test()`: with the `g` flag, `test()` starts at the `lastIndex` left by a previous match
+        if (sourceCode.text.search(invisibleCharsRegexp) === -1) {
+          return;
+        }
         report({
           context,
           node,
           tokens: node.tokens,
-          firstLineOffset: 0,
           message: "Detected an invisible character introduced in this code: '{{text}}'.",
         });
         report({
           context,
           node,
           tokens: node.comments,
-          firstLineOffset: 2,
           message: "Detected an invisible character introduced in this comment: '{{text}}'.",
         });
       },
