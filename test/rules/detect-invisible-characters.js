@@ -22,6 +22,10 @@ tester.run(ruleName, Rule, {
     {
       code: 'var s = "\\u3164";',
     },
+    // An escaped character in an identifier is visible in the source too
+    {
+      code: 'var \\u3164x = 1;',
+    },
     // Visible characters adjacent to the targets (same Unicode blocks);
     // guards against the character class being accidentally widened into a range.
     {
@@ -35,6 +39,14 @@ tester.run(ruleName, Rule, {
     },
   ],
   invalid: [
+    {
+      code: 'var \\u3164x = "\u3164";',
+      errors: [{ message: /Detected an invisible character introduced in this code/i, line: 1, column: 16, endLine: 1, endColumn: 17 }],
+    },
+    {
+      code: 'class A { #adm\u3164in = 1; }',
+      errors: [{ message: /Detected an invisible character introduced in this code/i, line: 1, column: 15, endLine: 1, endColumn: 16 }],
+    },
     {
       code: 'var a = "hello\u3164world";',
       errors: [{ message: /Detected an invisible character introduced in this code/i, line: 1, column: 15, endLine: 1, endColumn: 16 }],
