@@ -1,4 +1,4 @@
-const { findVariable } = require('./find-variable');
+const { findVariable, getDefinitionScope } = require('./find-variable');
 
 module.exports.getImportAccessPath = getImportAccessPath;
 
@@ -20,13 +20,14 @@ module.exports.getImportAccessPath = getImportAccessPath;
  */
 function getImportAccessPath({ node, scope, packageNames }) {
   const tracked = new Set();
-  return getImportAccessPathInternal(node);
+  return getImportAccessPathInternal(node, scope);
 
   /**
    * @param {import("estree").Expression} node
+   * @param {import("eslint").Scope.Scope} scope The scope of the given node.
    * @returns {ImportAccessPathInfo | null}
    */
-  function getImportAccessPathInternal(node) {
+  function getImportAccessPathInternal(node, scope) {
     if (tracked.has(node)) {
       // Guard infinite loops.
       return null;
@@ -55,7 +56,7 @@ function getImportAccessPath({ node, scope, packageNames }) {
           // Unknown access path
           return null;
         }
-        const nesting = getImportAccessPathInternal(declDef.node.init);
+        const nesting = getImportAccessPathInternal(declDef.node.init, getDefinitionScope(variable, declDef));
         if (!nesting) {
           return null;
         }
@@ -116,7 +117,7 @@ function getImportAccessPath({ node, scope, packageNames }) {
       if (node.computed) {
         return null;
       }
-      const nesting = getImportAccessPathInternal(node.object);
+      const nesting = getImportAccessPathInternal(node.object, scope);
       if (!nesting) {
         return null;
       }

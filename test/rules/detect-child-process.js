@@ -135,5 +135,27 @@ tester.run(ruleName, rule, {
       exec(str)`,
       errors: [{ message: 'Found child_process.exec() with non Literal first argument', line: 3 }],
     },
+    {
+      // `arg` in the command is the outer variable, not the one next to the call
+      code: `
+      const { exec } = require('child_process');
+      const arg = process.argv[2];
+      const command = 'ls ' + arg;
+      function fn () {
+        const arg = '-l';
+        exec(command);
+      }`,
+      errors: [{ message: 'Found child_process.exec() with non Literal first argument', line: 7 }],
+    },
+    {
+      // the parameter `child` is not the module that `run` was taken from
+      code: `
+      const child = require('child_process');
+      const run = child.exec;
+      function fn (child) {
+        run(str);
+      }`,
+      errors: [{ message: 'Found child_process.exec() with non Literal first argument', line: 5 }],
+    },
   ],
 });
