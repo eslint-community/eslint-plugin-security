@@ -1,4 +1,4 @@
-const { findVariable } = require('./find-variable');
+const { findVariable, getDefinitionScope } = require('./find-variable');
 const { getImportAccessPath } = require('./import-utils');
 
 module.exports.isStaticExpression = isStaticExpression;
@@ -24,25 +24,27 @@ const cache = new WeakMap();
  */
 function isStaticExpression({ node, scope }) {
   const tracked = new Set();
-  return isStatic(node);
+  return isStatic(node, scope);
 
   /**
    * @param {import("estree").Expression} node
+   * @param {import("eslint").Scope.Scope} scope The scope of the given node.
    * @returns {boolean}
    */
-  function isStatic(node) {
+  function isStatic(node, scope) {
     let result = cache.get(node);
     if (result == null) {
-      result = isStaticWithoutCache(node);
+      result = isStaticWithoutCache(node, scope);
       cache.set(node, result);
     }
     return result;
   }
   /**
    * @param {import("estree").Expression} node
+   * @param {import("eslint").Scope.Scope} scope The scope of the given node.
    * @returns {boolean}
    */
-  function isStaticWithoutCache(node) {
+  function isStaticWithoutCache(node, scope) {
     if (tracked.has(node)) {
       // Guard infinite loops.
       return false;
@@ -53,11 +55,11 @@ function isStaticExpression({ node, scope }) {
     }
     if (node.type === 'TemplateLiteral') {
       // A node is static if all interpolations are static.
-      return node.expressions.every(isStatic);
+      return node.expressions.every((expression) => isStatic(expression, scope));
     }
     if (node.type === 'BinaryExpression') {
       // An expression is static if both operands are static.
-      return isStatic(node.left) && isStatic(node.right);
+      return isStatic(node.left, scope) && isStatic(node.right, scope);
     }
     if (node.type === 'Identifier') {
       const variable = findVariable(scope, node.name);
@@ -77,23 +79,24 @@ function isStaticExpression({ node, scope }) {
             variable.references.every((ref) => ref.isReadOnly() || ref.identifier === def.name)
           ) {
             // A variable is static if its initial value is static.
-            return isStatic(def.node.init);
+            return isStatic(def.node.init, getDefinitionScope(variable, def));
           }
         }
       } else {
         return false;
       }
     }
-    return isStaticPath(node) || isStaticFileURLToPath(node) || isStaticImportMetaProperty(node) || isStaticRequireResolve(node) || isStaticCwd(node);
+    return isStaticPath(node, scope) || isStaticFileURLToPath(node, scope) || isStaticImportMetaProperty(node) || isStaticRequireResolve(node, scope) || isStaticCwd(node, scope);
   }
 
   /**
    * Checks whether the given expression is a static path construction.
    *
    * @param {import("estree").Expression} node The node to check.
+   * @param {import("eslint").Scope.Scope} scope The scope of the given node.
    * @returns {boolean} if true, the given expression is a static path construction.
    */
-  function isStaticPath(node) {
+  function isStaticPath(node, scope) {
     const pathInfo = getImportAccessPath({
       node: node.type === 'CallExpression' ? node.callee : node,
       scope,
@@ -119,7 +122,7 @@ function isStaticExpression({ node, scope }) {
       if (!PATH_CONSTRUCTION_METHOD_NAMES.has(name)) {
         return false;
       }
-      return Boolean(node.arguments.length) && node.arguments.every(isStatic);
+      return Boolean(node.arguments.length) && node.arguments.every((argument) => isStatic(argument, scope));
     }
 
     return PATH_STATIC_MEMBER_NAMES.has(name);
@@ -129,9 +132,10 @@ function isStaticExpression({ node, scope }) {
    * Checks whether the given expression is a static `url.fileURLToPath()`.
    *
    * @param {import("estree").Expression} node The node to check.
+   * @param {import("eslint").Scope.Scope} scope The scope of the given node.
    * @returns {boolean} if true, the given expression is a static `url.fileURLToPath()`.
    */
-  function isStaticFileURLToPath(node) {
+  function isStaticFileURLToPath(node, scope) {
     if (node.type !== 'CallExpression') {
       return false;
     }
@@ -147,7 +151,7 @@ function isStaticExpression({ node, scope }) {
     if (name !== 'fileURLToPath') {
       return false;
     }
-    return Boolean(node.arguments.length) && node.arguments.every(isStatic);
+    return Boolean(node.arguments.length) && node.arguments.every((argument) => isStatic(argument, scope));
   }
 
   /**
@@ -176,9 +180,10 @@ function isStaticExpression({ node, scope }) {
    * Checks whether the given expression is a static `require.resolve()`.
    *
    * @param {import("estree").Expression} node The node to check.
+   * @param {import("eslint").Scope.Scope} scope The scope of the given node.
    * @returns {boolean} if true, the given expression is a static `require.resolve()`.
    */
-  function isStaticRequireResolve(node) {
+  function isStaticRequireResolve(node, scope) {
     if (
       node.type !== 'CallExpression' ||
       node.callee.type !== 'MemberExpression' ||
@@ -194,16 +199,17 @@ function isStaticExpression({ node, scope }) {
     if (!variable || variable.defs.length !== 0) {
       return false;
     }
-    return Boolean(node.arguments.length) && node.arguments.every(isStatic);
+    return Boolean(node.arguments.length) && node.arguments.every((argument) => isStatic(argument, scope));
   }
 
   /**
    * Checks whether the given expression is a static `process.cwd()`.
    *
    * @param {import("estree").Expression} node The node to check.
+   * @param {import("eslint").Scope.Scope} scope The scope of the given node.
    * @returns {boolean} if true, the given expression is a static `process.cwd()`.
    */
-  function isStaticCwd(node) {
+  function isStaticCwd(node, scope) {
     if (
       node.type !== 'CallExpression' ||
       node.callee.type !== 'MemberExpression' ||

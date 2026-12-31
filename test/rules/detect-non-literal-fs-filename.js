@@ -7,6 +7,22 @@ const ruleName = 'detect-non-literal-fs-filename';
 
 tester.run(ruleName, require(`../../rules/${ruleName}`), {
   valid: [
+    // `name` in the file name is the outer constant, not the parameter
+    `
+            const fs = require('fs');
+            const name = 'index.html';
+            const file = './' + name;
+            function fn (name) {
+              fs.readFileSync(file);
+            }`,
+    // the initializer of a `var` can use names of the block that it is in
+    `
+            const fs = require('fs');
+            {
+              const name = 'index.html';
+              var file = './' + name;
+              fs.readFileSync(file);
+            }`,
     {
       code: `var fs = require('fs');
              var a = fs.open('test')`,
@@ -213,6 +229,18 @@ tester.run(ruleName, require(`../../rules/${ruleName}`), {
             import fs from 'fs';
             import path from 'path';
             const key = fs.readFileSync(path.resolve(import.meta[prop], './index.html'));`,
+      errors: [{ message: 'Found readFileSync from package "fs" with non literal argument at index 0' }],
+    },
+    {
+      // `name` in the file name is the outer variable, not the one next to the call
+      code: `
+            const fs = require('fs');
+            const name = process.argv[2];
+            const file = './' + name;
+            function fn () {
+              const name = 'index.html';
+              fs.readFileSync(file);
+            }`,
       errors: [{ message: 'Found readFileSync from package "fs" with non literal argument at index 0' }],
     },
   ],
